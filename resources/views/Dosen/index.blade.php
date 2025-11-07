@@ -72,22 +72,97 @@ body {
 </style>
 
 <div class="container-fluid">
-    {{-- TOMBOL TAMBAH: Hanya Admin yang bisa melihat --}}
-@if(auth()->check() && auth()->user()->role === 'admin')
-    <a href="{{ route('dosen.create') }}" class="btn btn-success btn-sm mb-3">
-        <i class="bi bi-plus-circle"></i> Tambah Data Dosen
-    </a>
+  {{-- 🔹 Tombol Tambah & Upload hanya untuk Admin --}}
+  @if(auth()->check() && auth()->user()->role === 'admin')
+  <div class="d-flex flex-wrap gap-2 mb-3">
+
+      {{-- Tombol Tambah Data --}}
+      <a href="{{ route('dosen.create') }}" class="btn btn-success btn-sm d-flex align-items-center">
+          <i class="bi bi-plus-circle me-1"></i> Tambah Data Dosen
+      </a>
+
+      {{-- Tombol Import Excel --}}
+      <button type="button" class="btn btn-success btn-sm d-flex align-items-center" data-bs-toggle="modal" data-bs-target="#importModal">
+          <i class="bi bi-file-earmark-excel me-1"></i> Import Excel
+      </button>
+
+      {{-- Tombol Export Excel --}}
+      <a href="{{ route('dosen.export') }}" class="btn btn-outline-success btn-sm d-flex align-items-center">
+          <i class="bi bi-download me-1"></i> Export Excel
+      </a>
+  </div>
+  @endif
+</div>
+
+{{-- 🔸 Modal Import Excel --}}
+<div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content rounded-4 shadow-lg border-0">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title" id="importModalLabel">
+          <i class="bi bi-upload me-2"></i> Import Data Dosen
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+
+      <form action="{{ route('dosen.import') }}" method="POST" enctype="multipart/form-data" id="importForm">
+        @csrf
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="file" class="form-label fw-bold">Pilih File Excel</label>
+            <input type="file" name="file" id="file" class="form-control" accept=".xlsx,.xls" required>
+            <div class="form-text">Hanya file .xlsx atau .xls yang diterima</div>
+          </div>
+
+          {{-- 🔹 Tombol Preview --}}
+          <div class="d-flex justify-content-start mb-3">
+            <button type="button" id="btnPreview" class="btn btn-outline-success btn-sm">
+              <i class="bi bi-eye-fill me-1"></i> Preview Data
+            </button>
+          </div>
+
+          {{-- ✅ Preview data sebelum import --}}
+          <div id="previewArea" class="table-responsive d-none">
+            <h6 class="fw-bold mt-3 mb-2">Preview Data:</h6>
+            <table class="table table-bordered table-sm align-middle">
+              <thead class="table-success">
+                <tr>
+                  <th>N0</th>
+                  <th>Nama</th>
+                  <th>NIP</th>
+                  <th>Prodi</th>
+                </tr>
+              </thead>
+              <tbody id="previewTable"></tbody>
+            </table>
+            {{-- 🔹 Tombol Navigasi Preview --}}
+  <div class="d-flex justify-content-center align-items-center gap-2 mt-2"> 
+    <button type="button" id="prevRow" class="btn btn-outline-success btn-sm">←</button>
+    <span id="pageInfo" class="fw-bold small"></span>
+    <button type="button" id="nextRow" class="btn btn-outline-success btn-sm">→</button>
+  </div>
+</div>
+</div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-check-circle me-1"></i> Import
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{{-- ✅ Alert sukses --}}
+@if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show py-2 px-3 small mt-3" role="alert">
+        <i class="bi bi-check-circle"></i> {{ session('success') }}
+        <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert"></button>
+    </div>
 @endif
 
-
-    
-
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show py-2 px-3 small" role="alert">
-            <i class="bi bi-check-circle"></i> {{ session('success') }}
-            <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
 
     {{-- Filter --}}
 <div class="card shadow-sm mb-3">
@@ -280,6 +355,121 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
     });
+</script>
+
+{{-- ✅ Script Preview Excel --}}
+<script type="module">
+document.addEventListener('DOMContentLoaded', () => {
+  const btnPreview = document.getElementById('btnPreview');
+  const fileInput = document.getElementById('file');
+  const previewArea = document.getElementById('previewArea');
+  const previewTable = document.getElementById('previewTable');
+  const prevBtn = document.getElementById('prevRow');
+  const nextBtn = document.getElementById('nextRow');
+  const pageInfo = document.getElementById('pageInfo');
+
+  let rows = [];
+  let currentPage = 0;
+  const perPage = 10;
+
+  function normalizeKey(key) {
+    if (!key) return '';
+    return key.toString().toLowerCase()
+      .replace(/\s+/g, '_')
+      .replace(/[().-]/g, '')
+      .trim();
+  }
+
+  function normalizeRow(row) {
+    const normalized = {};
+    for (const key in row) {
+      const cleanKey = normalizeKey(key);
+      normalized[cleanKey] = row[key];
+    }
+
+    // Alias mapping (supaya “Program Studi” / “Prodi” ke “jurusan”)
+    if (normalized.program_studi && !normalized.jurusan) normalized.jurusan = normalized.program_studi;
+    if (normalized.prodi && !normalized.jurusan) normalized.jurusan = normalized.prodi;
+
+    return normalized;
+  }
+
+  function renderTable() {
+    previewTable.innerHTML = '';
+    const start = currentPage * perPage;
+    const end = start + perPage;
+    const pageData = rows.slice(start, end);
+
+    pageData.forEach((row, index) => {
+  const number = start + index + 1; // hitung nomor urut global
+  previewTable.innerHTML += `
+    <tr>
+      <td>${number}</td>
+      <td>${row.nama ?? '-'}</td>
+      <td>${row.nip ?? '-'}</td>
+      <td>${row.jurusan ?? '-'}</td>
+    </tr>
+  `;
+});
+
+
+    pageInfo.textContent = `Halaman ${currentPage + 1} dari ${Math.ceil(rows.length / perPage)}`;
+    prevBtn.disabled = currentPage === 0;
+    nextBtn.disabled = end >= rows.length;
+  }
+
+  btnPreview.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    previewTable.innerHTML = '';
+
+    if (!file) {
+      alert('⚠️ Silakan pilih file Excel terlebih dahulu.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const XLSX = await import('https://cdn.sheetjs.com/xlsx-latest/package/xlsx.mjs');
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+
+        // Normalisasi setiap baris
+        const rawRows = XLSX.utils.sheet_to_json(sheet);
+        rows = rawRows.map(normalizeRow);
+
+        if (rows.length === 0) {
+          previewTable.innerHTML = `<tr><td colspan="5" class="text-center text-muted">File kosong</td></tr>`;
+        } else {
+          currentPage = 0;
+          renderTable();
+        }
+
+        previewArea.classList.remove('d-none');
+      } catch (error) {
+        console.error(error);
+        alert('❌ Gagal membaca file Excel. Pastikan format sesuai.');
+      }
+    };
+
+    reader.readAsArrayBuffer(file);
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (currentPage > 0) {
+      currentPage--;
+      renderTable();
+    }
+  });
+
+  nextBtn.addEventListener('click', () => {
+    if ((currentPage + 1) * perPage < rows.length) {
+      currentPage++;
+      renderTable();
+    }
+  });
+});
 </script>
 
 @endsection

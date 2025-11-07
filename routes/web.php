@@ -14,9 +14,12 @@ use App\Http\Controllers\TataUsahaController;
 Route::get('/search-dosen', [DosenController::class, 'search'])->name('search-dosen');
 Route::get('/search-tata-usaha', [TataUsahaController::class, 'search']);
 Route::get('/studi_lanjut/data', [StudiLanjutController::class, 'getData'])->name('studi_lanjut.data');
+Route::post('/dosen/import', [App\Http\Controllers\DosenController::class, 'import'])->name('dosen.import');
 
 Route::get('/studi_lanjut/by-tahun/{tahun}', [StudiLanjutController::class, 'getByTahun']);
+Route::get('/dosen/export', [DosenController::class, 'export'])->name('dosen.export');
 
+Route::put('/dosen/{id}', [DosenController::class, 'update'])->name('dosen.update');
 
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 

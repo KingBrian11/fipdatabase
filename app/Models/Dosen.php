@@ -13,36 +13,15 @@ class Dosen extends Model
     protected $table = 'dosen';
 
     protected $fillable = [
-        'nama',
-        'nip',
-        'nidn',
-        'tempat_lahir',
-        'tanggal_lahir',
-        'jenis_kelamin',
-        'agama',
-        'alamat',
-        'telepon',
-        'email',
-        'status_pegawai',
-        'tmt_pns',
-        'golongan',
-        'tmt_golongan',
-        'masa_kerja',
-        'tmt_pensiun',
-        'unit_kerja',
-        'fakultas',
-        'jurusan',
-        'homebase',
-        'status',
-        'jabatan',
-        'tmt_jabatan',
-        'pendidikan_terakhir',
-        'bidang_studi',
-        'asal_pt',
-        'tahun_lulus',
-        'no_sk_jabatan',
-        'sinta',
-    ];
+    'nama', 'nip', 'nidn', 'tempat_lahir', 'tanggal_lahir',
+    'jenis_kelamin', 'agama', 'alamat', 'telepon', 'email',
+    'status_pegawai', 'tmt_pns', 'golongan', 'tmt_golongan', 'masa_kerja',
+    'unit_kerja', 'fakultas', 'jurusan', 'homebase', 'status',
+    'jabatan', 'tmt_jabatan', 'pendidikan_terakhir', 'bidang_studi',
+    'asal_pt', 'tahun_lulus', 'no_sk_jabatan', 'sinta'
+];
+
+
 
     // 🕓 otomatis ubah ke instance Carbon (biar mudah diformat)
     protected $casts = [
